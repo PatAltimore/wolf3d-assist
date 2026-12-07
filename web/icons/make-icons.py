@@ -74,6 +74,6 @@ dark = ImageChops.subtract(W, shift(W, -b, -b))  # bottom/right edges
 bg.paste((0xff, 0xff, 0xf6), mask=light.point(lambda v: v * 0.8))
 bg.paste((0x1e, 0x26, 0x30), mask=dark.point(lambda v: v * 0.85))
 
-for name, size in [("apple-touch-icon.png", 180), ("favicon-32.png", 32)]:
+for name, size in [("apple-touch-icon.png", 180), ("icon-512.png", 512), ("favicon-32.png", 32)]:
     bg.resize((size, size), Image.LANCZOS).save(os.path.join(HERE, name), optimize=True)
 print("wrote icons to", HERE)
