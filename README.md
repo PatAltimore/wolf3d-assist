@@ -8,6 +8,7 @@ A browser-playable build of the original 1992 *Wolfenstein 3D*, with an "assist 
 
 - `engine/` — a fork of [fabiangreffrath/wolf4sdl](https://github.com/fabiangreffrath/wolf4sdl) (a portable SDL2 port of [id-Software/wolf3d](https://github.com/id-Software/wolf3d)), compiled to WebAssembly via Emscripten. A few small patches on top: `DebugOk` defaults on (so assist-mode cheats work without the original 3-key unlock combo), and a handful of `assist_get_*` exports the JS side polls for live level/position/map data.
 - `web/shell.html` — the custom Emscripten shell: the assist-mode UI (cheats, hints, explored map) wrapped around the game canvas.
+- `web/icons/` — home-screen and tab icons, regenerated with `python web/icons/make-icons.py` (needs Pillow).
 - `data/shareware/` — the original 1992 shareware episode data files (`*.WL1`). id Software has permitted free redistribution of these since the game shipped as shareware; the full registered game's data is not included (and isn't bundled/downloadable from here).
 - `.github/workflows/pages.yml` — GitHub Pages deployment.
 

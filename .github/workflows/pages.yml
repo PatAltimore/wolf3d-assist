@@ -46,6 +46,8 @@ jobs:
         run: |
           mkdir -p dist
           cp engine/index.html engine/index.js engine/index.wasm engine/index.data dist/
+          mkdir -p dist/icons
+          cp web/icons/*.png dist/icons/
 
       - uses: actions/upload-pages-artifact@v3
         with:
