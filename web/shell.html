@@ -238,6 +238,24 @@
        #tc-play-group/#tc-menu-group did nothing without this override,
        and both touch control sets rendered on top of each other at once. */
     #tc-play-group[hidden], #tc-menu-group[hidden] { display: none; }
+    /* Controller mode: a physical gamepad is connected (set/cleared by
+       setGamepadMode in <script>), so the on-screen sticks/buttons and
+       the keyboard legend are both dead weight -- hide the whole strip,
+       plus the title, and give that height to the playfield instead.
+       In landscape the game area shrinks to exactly the canvas's width
+       (sizeCanvasWrap sets it) and the assist panel takes whatever width
+       is left, rather than its usual fixed 340px. 100dvh rather than
+       100vh: on iOS Safari 100vh is taller than what's actually visible
+       while the browser's toolbars are showing. */
+    body.gamepad-mode .game-controls,
+    body.gamepad-mode .game-area h1 { display: none; }
+    body.gamepad-mode #status:empty { display: none; }
+    body.gamepad-mode .game-area { justify-content: center; }
+    @media not ((orientation: portrait) and (max-width: 768px)) {
+      body.gamepad-mode { height: 100dvh; }
+      body.gamepad-mode .game-area { flex: 0 0 auto; }
+      body.gamepad-mode .assist-panel { flex: 1 1 0; height: 100dvh; }
+    }
     /* Stylized to read as physical hardware -- radial-gradient shading for
        a molded-plastic look, an offset solid shadow ("0 Npx 0 <color>")
        for a raised 3D button that visibly depresses on :active. */
@@ -926,6 +944,25 @@
       var wrap = document.getElementById("canvas-wrap");
       var gameArea = document.querySelector(".game-area");
       var isPortraitMobile = window.matchMedia("(orientation: portrait) and (max-width: 768px)").matches;
+      if (document.body.classList.contains("gamepad-mode") && !isPortraitMobile) {
+        // Controller mode, landscape: nothing above or below the canvas
+        // (see body.gamepad-mode in <style>), so it gets the full height,
+        // capped only by leaving the assist panel a usable minimum width
+        // -- 340px (its normal width) on a desktop, less on a phone so
+        // the playfield isn't squeezed just to keep the panel wide. The
+        // game area is then sized to the canvas, and the panel's flex:1
+        // takes everything else.
+        var minPanel = Math.min(340, Math.round(window.innerWidth * 0.28));
+        var gpH = window.innerHeight - 16 - document.getElementById("status").offsetHeight;
+        var gpW = gpH * GAME_RATIO;
+        var maxW = window.innerWidth - minPanel - 16;
+        if (gpW > maxW) { gpW = maxW; gpH = gpW / GAME_RATIO; }
+        wrap.style.width = Math.floor(gpW) + "px";
+        wrap.style.height = Math.floor(gpH) + "px";
+        gameArea.style.width = Math.floor(gpW) + 16 + "px";
+        return;
+      }
+      gameArea.style.width = "";
       var availW = gameArea.clientWidth - 16;
       var availH;
       if (isPortraitMobile) {
@@ -2360,11 +2397,27 @@
       el.textContent = lines.join("\n");
     }
 
+    // Controller mode (see body.gamepad-mode in <style>): on while any
+    // pad is reported, off again once none is, so unplugging the
+    // controller brings the touch controls straight back. Driven from the
+    // poll below rather than gamepadconnected/disconnected for the same
+    // reason the poll itself starts unconditionally (see its comment):
+    // the browser may only start reporting an already-paired pad after
+    // its first button press, and that's when this should kick in.
+    var gamepadMode = false;
+    function setGamepadMode(on) {
+      if (on === gamepadMode) return;
+      gamepadMode = on;
+      document.body.classList.toggle("gamepad-mode", on);
+      sizeCanvasWrap();
+    }
+
     function pollGamepad() {
       requestAnimationFrame(pollGamepad);
       var pads;
       try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return; }
       var pad = pickControlPad(pads);
+      setGamepadMode(!!pad && pad.connected !== false);
       gpDebugUpdate(pad, pads);
       if (!pad || pad.connected === false) return;
 
@@ -2519,6 +2572,9 @@
         progressElement.hidden = true;
       }
       statusElement.innerHTML = text;
+      // Controller mode hides the status line once it's empty (see
+      // body.gamepad-mode in <style>), freeing that height for the canvas.
+      if (!text && gamepadMode) sizeCanvasWrap();
     };
 
     var Module = {
