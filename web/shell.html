@@ -102,6 +102,10 @@
        of relying on CSS auto/intrinsic sizing (which starts at 0 and
        causes the engine to lock onto a tiny resolution). */
     .canvas-wrap {
+      /* Never let the .game-area flex column shrink it: on a short
+         landscape screen that squashed it below the height JS set, which
+         broke the 4:3 shape and letterboxed the picture inside it. */
+      flex: none;
       position: relative;
       border: 3px solid var(--bevel-light);
       border-right-color: var(--bevel-dark);
@@ -242,20 +246,70 @@
        setGamepadMode in <script>), so the on-screen sticks/buttons and
        the keyboard legend are both dead weight -- hide the whole strip,
        plus the title, and give that height to the playfield instead.
-       In landscape the game area shrinks to exactly the canvas's width
-       (sizeCanvasWrap sets it) and the assist panel takes whatever width
-       is left, rather than its usual fixed 340px. 100dvh rather than
-       100vh: on iOS Safari 100vh is taller than what's actually visible
-       while the browser's toolbars are showing. */
+       In landscape the canvas takes the full screen height with no
+       padding or bevel (sizeCanvasWrap sizes it), and the assist panel
+       stops being a side column and becomes an overlay that slides in
+       from the right: Y on the pad toggles it (.assist-open), the pin
+       button keeps it up (.assist-pinned), and its opacity comes from
+       the slider in its header (--assist-opacity) so the playfield shows
+       through. 100dvh rather than 100vh: on iOS Safari 100vh is taller
+       than what's actually visible while the browser's toolbars are
+       showing. */
     body.gamepad-mode .game-controls,
     body.gamepad-mode .game-area h1 { display: none; }
     body.gamepad-mode #status:empty { display: none; }
     body.gamepad-mode .game-area { justify-content: center; }
+    .assist-overlay-bar { display: none; }
     @media not ((orientation: portrait) and (max-width: 768px)) {
       body.gamepad-mode { height: 100dvh; }
-      body.gamepad-mode .game-area { flex: 0 0 auto; }
-      body.gamepad-mode .assist-panel { flex: 1 1 0; height: 100dvh; }
+      body.gamepad-mode .game-area { padding: 0; background: #000; }
+      body.gamepad-mode .canvas-wrap { border: 0; }
+      body.gamepad-mode .assist-panel {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: min(340px, 45vw);
+        height: 100dvh;
+        z-index: 50;
+        opacity: var(--assist-opacity, 0.85);
+        transform: translateX(100%);
+        visibility: hidden;
+        transition: transform 0.18s ease-out, visibility 0s linear 0.18s;
+      }
+      body.gamepad-mode.assist-open .assist-panel,
+      body.gamepad-mode.assist-pinned .assist-panel {
+        transform: none;
+        visibility: visible;
+        transition: transform 0.18s ease-out;
+      }
+      body.gamepad-mode .assist-overlay-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: -6px 0 10px;
+        font-size: 14px;
+        color: var(--text-dim);
+      }
     }
+    .assist-overlay-bar label { display: flex; align-items: center; gap: 6px; flex: 1; }
+    .assist-overlay-bar input[type=range] { flex: 1; min-width: 0; accent-color: var(--blue-bright); }
+    .assist-pin {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--stone-dark);
+      border: 1px solid var(--bevel-light);
+      border-radius: 4px;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 0;
+    }
+    .assist-pin svg { width: 18px; height: 18px; transform: rotate(45deg); transition: transform 0.15s; }
+    .assist-pin[aria-pressed="true"] { background: var(--blue); color: var(--white); border-color: var(--blue-bright); }
+    .assist-pin[aria-pressed="true"] svg { transform: none; }
     /* Stylized to read as physical hardware -- radial-gradient shading for
        a molded-plastic look, an offset solid shadow ("0 Npx 0 <color>")
        for a raised 3D button that visibly depresses on :active. */
@@ -810,6 +864,14 @@
     </div>
 
     <div class="assist-panel">
+      <!-- Controller-mode overlay controls (only shown while the panel is
+           an overlay -- see body.gamepad-mode in <style>). -->
+      <div class="assist-overlay-bar">
+        <button type="button" class="assist-pin" id="assist-pin" aria-pressed="false" title="Pin the panel open (Y on the controller shows/hides it)">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3l5 5-2 1-3 3 .5 4.5L15 18l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L12 8l3-3z"/></svg>
+        </button>
+        <label>Opacity <input type="range" id="assist-opacity" min="30" max="100" step="5" value="85" aria-label="Assist panel opacity"></label>
+      </div>
       <div class="assist-tabs" role="tablist">
         <button id="tab-map" class="assist-tab" type="button" role="tab" aria-selected="false" aria-controls="map-view">Map</button>
         <button id="tab-cheats" class="assist-tab" type="button" role="tab" aria-selected="false" aria-controls="cheats-view">Cheats</button>
@@ -939,30 +1001,28 @@
     // tab-switching.
     // ---- Canvas sizing (must run before the engine initializes -- see
     // the .canvas-wrap comment in <style> for why) ----
-    var GAME_RATIO = 1280 / 800;
+    // 4:3, not the canvas's nominal 1280x800: the engine's aspect-ratio
+    // correction is on (aspect = true in id_vl.cpp), so it renders a
+    // 1280x960 logical picture, and SDL pillarboxes that inside any
+    // wider canvas -- sizing the canvas at 16:10 left black bars on both
+    // sides of the actual playfield.
+    var GAME_RATIO = 4 / 3;
     function sizeCanvasWrap() {
       var wrap = document.getElementById("canvas-wrap");
       var gameArea = document.querySelector(".game-area");
       var isPortraitMobile = window.matchMedia("(orientation: portrait) and (max-width: 768px)").matches;
       if (document.body.classList.contains("gamepad-mode") && !isPortraitMobile) {
         // Controller mode, landscape: nothing above or below the canvas
-        // (see body.gamepad-mode in <style>), so it gets the full height,
-        // capped only by leaving the assist panel a usable minimum width
-        // -- 340px (its normal width) on a desktop, less on a phone so
-        // the playfield isn't squeezed just to keep the panel wide. The
-        // game area is then sized to the canvas, and the panel's flex:1
-        // takes everything else.
-        var minPanel = Math.min(340, Math.round(window.innerWidth * 0.28));
-        var gpH = window.innerHeight - 16 - document.getElementById("status").offsetHeight;
+        // and no padding or bevel around it (see body.gamepad-mode in
+        // <style>), and the assist panel is an overlay rather than a
+        // column, so the canvas gets the whole screen at 4:3.
+        var gpH = window.innerHeight - document.getElementById("status").offsetHeight;
         var gpW = gpH * GAME_RATIO;
-        var maxW = window.innerWidth - minPanel - 16;
-        if (gpW > maxW) { gpW = maxW; gpH = gpW / GAME_RATIO; }
+        if (gpW > window.innerWidth) { gpW = window.innerWidth; gpH = gpW / GAME_RATIO; }
         wrap.style.width = Math.floor(gpW) + "px";
         wrap.style.height = Math.floor(gpH) + "px";
-        gameArea.style.width = Math.floor(gpW) + 16 + "px";
         return;
       }
-      gameArea.style.width = "";
       var availW = gameArea.clientWidth - 16;
       var availH;
       if (isPortraitMobile) {
@@ -983,8 +1043,14 @@
         h = Math.max(availH, 200);
         w = h * GAME_RATIO;
       }
-      wrap.style.width = Math.floor(w) + "px";
-      wrap.style.height = Math.floor(h) + "px";
+      // The 3px bevel sits inside these dimensions (box-sizing:
+      // border-box), so derive the height from the width *inside* it --
+      // otherwise the inner area is slightly wider than 4:3 and SDL
+      // pillarboxes a sliver on each side.
+      var BEVEL = 6;
+      w = Math.floor(w);
+      wrap.style.width = w + "px";
+      wrap.style.height = Math.round((w - BEVEL) / GAME_RATIO) + BEVEL + "px";
     }
     sizeCanvasWrap();
     window.addEventListener("resize", sizeCanvasWrap);
@@ -2206,8 +2272,9 @@
     // state, so one mapping covers both menu navigation and a keyboard-
     // style movement fallback. There's no automap toggle to bind (unlike
     // doom-assist's Y -- Wolf3D has no equivalent to Doom's in-engine
-    // automap overlay, just the separate MAP tab in the sidebar), so Y/X/B
-    // are left unbound.
+    // automap overlay, just the separate MAP tab in the sidebar), so X/B
+    // are left unbound and Y shows/hides the assist panel instead (see
+    // GP_ASSIST_BUTTON below).
     var GP_STANDARD_KEY_BUTTONS = {
       0: "Space",       // A -- Use, same real key the touch Use button uses
       7: "Control",     // Right trigger (RT) -- Fire, same real key the touch Fire button uses
@@ -2409,7 +2476,71 @@
       if (on === gamepadMode) return;
       gamepadMode = on;
       document.body.classList.toggle("gamepad-mode", on);
+      if (!on) setAssistOpen(false);
       sizeCanvasWrap();
+    }
+
+    // ---- Controller-mode assist overlay ----
+    // In controller mode (landscape) the assist panel is an overlay over
+    // the playfield rather than a column beside it (see body.gamepad-mode
+    // in <style>). Y -- otherwise unbound, see GP_STANDARD_KEY_BUTTONS --
+    // shows/hides it. Unpinned, it also hides itself as soon as the
+    // player gets back to playing (stick, fire, use), so a quick glance
+    // at a hint doesn't need a second press to dismiss. Pinned, it stays
+    // up (Y still hides it, and unpins it) -- that plus the opacity
+    // slider is how the map can stay on screen while playing. Pin and
+    // opacity are remembered per-browser, like the control-mode switch.
+    var GP_ASSIST_BUTTON = 3; // Y
+    var ASSIST_PIN_KEY = "wolf3d-assist-panel-pinned";
+    var ASSIST_OPACITY_KEY = "wolf3d-assist-panel-opacity";
+    var assistOpen = false, assistOpenedAt = 0, assistPinned = false;
+    var assistPinBtn = document.getElementById("assist-pin");
+    var assistOpacityInput = document.getElementById("assist-opacity");
+
+    function setAssistOpen(on) {
+      assistOpen = on;
+      assistOpenedAt = performance.now();
+      document.body.classList.toggle("assist-open", on);
+    }
+    function setAssistPinned(on) {
+      assistPinned = on;
+      document.body.classList.toggle("assist-pinned", on);
+      assistPinBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      assistPinBtn.title = on ? "Unpin the panel (it will hide when you start playing)"
+                              : "Pin the panel open (Y on the controller shows/hides it)";
+      try { window.localStorage.setItem(ASSIST_PIN_KEY, on ? "1" : "0"); } catch (e) { /* best-effort only */ }
+    }
+    function setAssistOpacity(pct) {
+      document.documentElement.style.setProperty("--assist-opacity", pct / 100);
+      assistOpacityInput.value = pct;
+      try { window.localStorage.setItem(ASSIST_OPACITY_KEY, String(pct)); } catch (e) { /* best-effort only */ }
+    }
+    (function restoreAssistOverlayPrefs() {
+      var pinned = null, opacity = null;
+      try {
+        pinned = window.localStorage.getItem(ASSIST_PIN_KEY);
+        opacity = window.localStorage.getItem(ASSIST_OPACITY_KEY);
+      } catch (e) { /* storage unavailable -- use the defaults */ }
+      setAssistPinned(pinned === "1");
+      var pct = parseInt(opacity, 10);
+      setAssistOpacity(pct >= 30 && pct <= 100 ? pct : 85);
+    })();
+    assistPinBtn.addEventListener("click", function () {
+      // Unpinning leaves it open; it then auto-hides on the next move.
+      setAssistPinned(!assistPinned);
+      setAssistOpen(true);
+    });
+    assistOpacityInput.addEventListener("input", function () {
+      setAssistOpacity(parseInt(assistOpacityInput.value, 10));
+    });
+
+    function gpAssistToggle() {
+      if (assistOpen || assistPinned) {
+        setAssistPinned(false);
+        setAssistOpen(false);
+      } else {
+        setAssistOpen(true);
+      }
     }
 
     function pollGamepad() {
@@ -2464,6 +2595,18 @@
           queueCcall("assist_switch_weapon", null, [], []); // fire-and-forget, like tc-weapon's own binding above
         }
         gpButtonState[wIdx] = weaponDown;
+      }
+
+      var assistDown = gpDown(pad, GP_ASSIST_BUTTON);
+      if (assistDown && !gpButtonState[GP_ASSIST_BUTTON]) gpAssistToggle();
+      gpButtonState[GP_ASSIST_BUTTON] = assistDown;
+
+      // Unpinned overlay auto-hides once the player is playing again. The
+      // short grace period keeps a stick that's still deflected at the
+      // moment Y is pressed from closing it straight back up.
+      if (assistOpen && !assistPinned && performance.now() - assistOpenedAt > 400 &&
+          (mx || my || tx || gpKeyState.Space || gpKeyState.Control)) {
+        setAssistOpen(false);
       }
     }
 
