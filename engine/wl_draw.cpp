@@ -1,6 +1,7 @@
 // WL_DRAW.C
 
 #include "wl_def.h"
+#include "wl_assist.h"
 
 #include "wl_cloudsky.h"
 #include "wl_atmos.h"
@@ -489,6 +490,9 @@ void HitHorizDoor (void)
 
     doornum = tilehit&0x7f;
     texture = ((xintercept-doorposition[doornum])>>TEXTUREFROMFIXEDSHIFT)&TEXTUREMASK;
+#ifdef __EMSCRIPTEN__
+    assist_marks_door_column(pixx, doornum, texture >> TEXTURESHIFT, viewy < yintercept);
+#endif
 
     if(lasttilehit==tilehit)
     {
@@ -554,6 +558,9 @@ void HitVertDoor (void)
 
     doornum = tilehit&0x7f;
     texture = ((yintercept-doorposition[doornum])>>TEXTUREFROMFIXEDSHIFT)&TEXTUREMASK;
+#ifdef __EMSCRIPTEN__
+    assist_marks_door_column(pixx, doornum, texture >> TEXTURESHIFT, viewx > xintercept);
+#endif
 
     if(lasttilehit==tilehit)
     {
@@ -1551,6 +1558,9 @@ void WallRefresh (void)
     ypartialdown = viewy&(TILEGLOBAL-1);
     ypartialup = TILEGLOBAL-ypartialdown;
 
+#ifdef __EMSCRIPTEN__
+    assist_marks_begin_frame();
+#endif
     min_wallheight = viewheight;
     lastside = -1;                  // the first pixel is on a new wall
     AsmRefresh ();
@@ -1595,6 +1605,7 @@ void    ThreeDRefresh (void)
 //
 #ifdef __EMSCRIPTEN__
     assist_accumulate_seen();
+    assist_marks_record();
 #endif
     memset(spotvis,0,maparea);
     spotvis[player->tilex][player->tiley] = 1;       // Detect all sprites over player fix
@@ -1617,6 +1628,10 @@ void    ThreeDRefresh (void)
 #endif
 
     WallRefresh ();
+
+#ifdef __EMSCRIPTEN__
+    assist_marks_draw(vbuf, vbufPitch);
+#endif
 
 #if defined(USE_FEATUREFLAGS) && defined(USE_PARALLAX)
     if(GetFeatureFlags() & FF_PARALLAXSKY)

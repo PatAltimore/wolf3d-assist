@@ -32,6 +32,7 @@ byte            bordercol=VIEWCOLOR;        // color of the Change View/Ingame b
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#include "wl_assist.h"
 // Lets the assist-mode UI (web/shell.html) sync its hints panel to
 // whatever floor is actually being played, instead of a manual guess.
 extern "C" EMSCRIPTEN_KEEPALIVE int assist_get_current_level(void)
@@ -954,6 +955,7 @@ void SetupGameLevel (void)
 
 #ifdef __EMSCRIPTEN__
     assist_reset_explored();
+    assist_marks_reset();
 #endif
 
     if (!loadedgame)

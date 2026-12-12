@@ -1,6 +1,7 @@
 // WL_ACT1.C
 
 #include "wl_def.h"
+#include "wl_assist.h"
 
 /*
 =============================================================================
@@ -518,6 +519,10 @@ void OperateDoor (int door)
             return;
         }
     }
+
+#ifdef __EMSCRIPTEN__
+    assist_door_visited (door);     // the player has tried this one
+#endif
 
     switch (doorobjlist[door].action)
     {
