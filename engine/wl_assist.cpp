@@ -1,10 +1,10 @@
 // Assist-mode "where have I been" overlays drawn into the 3D view:
 //
 //   - Footprints: a trail stamped on the floor as the player walks.
-//   - Door marks: a "?" chalked on every door the player hasn't yet opened
-//     or walked through.
-//   - Secret marks: an "S" on every face of a secret push wall that hasn't
-//     been pushed.
+//   - Door marks: a gold outline around every door the player hasn't yet
+//     opened or walked through.
+//   - Secret marks: a green outline around every face of a secret push wall
+//     that hasn't been pushed.
 //
 // Each is toggled from the Map pane in web/shell.html. Recording runs
 // whether or not they're shown, so turning one on mid-level shows the
@@ -36,7 +36,7 @@ static int showFootprints = 0;
 static int showDoorMarks = 0;
 static int showSecretMarks = 0;
 
-// What to chalk on each screen column of the frame being rendered, filled in
+// What to outline on each screen column of the frame being rendered, filled in
 // by the ray caster: 0 = nothing, MARK_SECRET, or a door number + 1.
 #define MAXCOLUMNS 4096
 #define MARK_SECRET 0xff                        // above any door number + 1
@@ -137,12 +137,12 @@ void assist_marks_begin_frame(void)
     memset(markCol, 0, sizeof(markCol));
 }
 
-void assist_marks_door_column(int column, int door, int u, bool mirrored)
+void assist_marks_door_column(int column, int door, int u)
 {
     if (column < 0 || column >= MAXCOLUMNS)
         return;
     markCol[column] = door + 1;
-    markColU[column] = mirrored ? TEXTURESIZE - 1 - u : u;
+    markColU[column] = u;
 }
 
 void assist_marks_wall_column(int column, int tx, int ty, int u)
@@ -194,74 +194,50 @@ static void DrawFootprints(byte *vbuf, unsigned pitch)
     }
 }
 
+// Frames a marked door or wall face: a border OUTLINE texels wide around its
+// 64x64 texture, so it scales and foreshortens with the surface.
 static void DrawWallMarks(byte *vbuf, unsigned pitch)
 {
-    // 5x7 glyphs, one bit per cell, drawn at 3 texels per cell on the 64x64
-    // texture.
-    static const byte question[7] = { 0x0e, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04 };
-    static const byte letterS[7] = { 0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e };
-    const int CELL = 3, LEFT = 25, TOP = 10;
+    const int OUTLINE = 3;
 
-    byte yellow = SDL_MapRGB(screenBuffer->format, 255, 236, 80);
-    byte pink = SDL_MapRGB(screenBuffer->format, 255, 80, 255);
-    byte edge = SDL_MapRGB(screenBuffer->format, 0, 0, 0);
+    byte gold = SDL_MapRGB(screenBuffer->format, 255, 200, 0);
+    byte green = SDL_MapRGB(screenBuffer->format, 40, 255, 40);
     int half = viewheight / 2;
 
     for (int x = 0; x < viewwidth && x < MAXCOLUMNS; x++)
     {
-        const byte *glyph;
-        byte chalk;
+        byte color;
         if (markCol[x] == MARK_SECRET)
         {
             if (!showSecretMarks)
                 continue;
-            glyph = letterS;
-            chalk = pink;
+            color = green;
         }
         else
         {
             if (!markCol[x] || !showDoorMarks || doorVisited[markCol[x] - 1])
                 continue;
-            glyph = question;
-            chalk = yellow;
+            color = gold;
         }
 
-        int u = markColU[x] - LEFT;
         int h = wallheight[x] >> 3;                     // half the wall's height
-        if (h <= 0 || u < -1 || u > 5 * CELL)
+        if (h <= 0)
             continue;
 
+        // The left and right edges fill the whole column; in between, only
+        // the top and bottom edges do.
+        bool side = markColU[x] < OUTLINE || markColU[x] >= TEXTURESIZE - OUTLINE;
+
         int top = half - h;
-        int first = top + (TOP - 1) * 2 * h / TEXTURESIZE;
-        int last = top + (TOP + 7 * CELL + 1) * 2 * h / TEXTURESIZE;
-        if (first < 0) first = 0;
+        int first = top < 0 ? 0 : top;
+        int last = half + h - 1;
         if (last >= viewheight) last = viewheight - 1;
 
         for (int row = first; row <= last; row++)
         {
-            int v = (row - top) * TEXTURESIZE / (2 * h) - TOP;
-
-            // Lit if this texel is in the glyph; outlined if a neighbor is.
-            int hit = 0;
-            for (int oy = -1; oy <= 1 && hit != 2; oy++)
-            {
-                for (int ox = -1; ox <= 1; ox++)
-                {
-                    int gu = u + ox, gv = v + oy;
-                    if (gu < 0 || gv < 0 || gu >= 5 * CELL || gv >= 7 * CELL)
-                        continue;
-                    if (!(glyph[gv / CELL] & (0x10 >> (gu / CELL))))
-                        continue;
-                    if (!ox && !oy)
-                    {
-                        hit = 2;
-                        break;
-                    }
-                    hit = 1;
-                }
-            }
-            if (hit)
-                vbuf[row * pitch + x] = hit == 2 ? chalk : edge;
+            int v = (row - top) * TEXTURESIZE / (2 * h);
+            if (side || v < OUTLINE || v >= TEXTURESIZE - OUTLINE)
+                vbuf[row * pitch + x] = color;
         }
     }
 }

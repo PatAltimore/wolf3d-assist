@@ -497,7 +497,7 @@ void HitHorizDoor (void)
     doornum = tilehit&0x7f;
     texture = ((xintercept-doorposition[doornum])>>TEXTUREFROMFIXEDSHIFT)&TEXTUREMASK;
 #ifdef __EMSCRIPTEN__
-    assist_marks_door_column(pixx, doornum, texture >> TEXTURESHIFT, viewy < yintercept);
+    assist_marks_door_column(pixx, doornum, texture >> TEXTURESHIFT);
 #endif
 
     if(lasttilehit==tilehit)
@@ -565,7 +565,7 @@ void HitVertDoor (void)
     doornum = tilehit&0x7f;
     texture = ((yintercept-doorposition[doornum])>>TEXTUREFROMFIXEDSHIFT)&TEXTUREMASK;
 #ifdef __EMSCRIPTEN__
-    assist_marks_door_column(pixx, doornum, texture >> TEXTURESHIFT, viewx > xintercept);
+    assist_marks_door_column(pixx, doornum, texture >> TEXTURESHIFT);
 #endif
 
     if(lasttilehit==tilehit)
