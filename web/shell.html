@@ -265,7 +265,7 @@
        In landscape the canvas takes the full screen height with no
        padding or bevel (sizeCanvasWrap sizes it), and the assist panel
        stops being a side column and becomes an overlay that slides in
-       from the right: Y on the pad toggles it (.assist-open), the pin
+       from the right: X on the pad toggles it (.assist-open), the pin
        button keeps it up (.assist-pinned), and its opacity comes from
        the slider in its header (--assist-opacity) so the playfield shows
        through. 100dvh rather than 100vh: on iOS Safari 100vh is taller
@@ -883,7 +883,7 @@
       <!-- Controller-mode overlay controls (only shown while the panel is
            an overlay -- see body.gamepad-mode in <style>). -->
       <div class="assist-overlay-bar">
-        <button type="button" class="assist-pin" id="assist-pin" aria-pressed="false" title="Pin the panel open (Y on the controller shows/hides it)">
+        <button type="button" class="assist-pin" id="assist-pin" aria-pressed="false" title="Pin the panel open (X on the controller shows/hides it)">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3l5 5-2 1-3 3 .5 4.5L15 18l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L12 8l3-3z"/></svg>
         </button>
         <label>Opacity <input type="range" id="assist-opacity" min="30" max="100" step="5" value="85" aria-label="Assist panel opacity"></label>
@@ -2288,8 +2288,8 @@
     // state, so one mapping covers both menu navigation and a keyboard-
     // style movement fallback. There's no automap toggle to bind (unlike
     // doom-assist's Y -- Wolf3D has no equivalent to Doom's in-engine
-    // automap overlay, just the separate MAP tab in the sidebar), so X/B
-    // are left unbound and Y shows/hides the assist panel instead (see
+    // automap overlay, just the separate MAP tab in the sidebar), so B is
+    // left unbound and X shows/hides the assist panel instead (see
     // GP_ASSIST_BUTTON below).
     var GP_STANDARD_KEY_BUTTONS = {
       0: "Space",       // A -- Use, same real key the touch Use button uses
@@ -2499,14 +2499,14 @@
     // ---- Controller-mode assist overlay ----
     // In controller mode (landscape) the assist panel is an overlay over
     // the playfield rather than a column beside it (see body.gamepad-mode
-    // in <style>). Y -- otherwise unbound, see GP_STANDARD_KEY_BUTTONS --
+    // in <style>). X -- otherwise unbound, see GP_STANDARD_KEY_BUTTONS --
     // shows/hides it. Unpinned, it also hides itself as soon as the
     // player gets back to playing (stick, fire, use), so a quick glance
     // at a hint doesn't need a second press to dismiss. Pinned, it stays
-    // up (Y still hides it, and unpins it) -- that plus the opacity
+    // up (X still hides it, and unpins it) -- that plus the opacity
     // slider is how the map can stay on screen while playing. Pin and
     // opacity are remembered per-browser, like the control-mode switch.
-    var GP_ASSIST_BUTTON = 3; // Y
+    var GP_ASSIST_BUTTON = 2; // X
     var ASSIST_PIN_KEY = "wolf3d-assist-panel-pinned";
     var ASSIST_OPACITY_KEY = "wolf3d-assist-panel-opacity";
     var assistOpen = false, assistOpenedAt = 0, assistPinned = false;
@@ -2523,7 +2523,7 @@
       document.body.classList.toggle("assist-pinned", on);
       assistPinBtn.setAttribute("aria-pressed", on ? "true" : "false");
       assistPinBtn.title = on ? "Unpin the panel (it will hide when you start playing)"
-                              : "Pin the panel open (Y on the controller shows/hides it)";
+                              : "Pin the panel open (X on the controller shows/hides it)";
       try { window.localStorage.setItem(ASSIST_PIN_KEY, on ? "1" : "0"); } catch (e) { /* best-effort only */ }
     }
     function setAssistOpacity(pct) {
@@ -2619,7 +2619,7 @@
 
       // Unpinned overlay auto-hides once the player is playing again. The
       // short grace period keeps a stick that's still deflected at the
-      // moment Y is pressed from closing it straight back up.
+      // moment X is pressed from closing it straight back up.
       if (assistOpen && !assistPinned && performance.now() - assistOpenedAt > 400 &&
           (mx || my || tx || gpKeyState.Space || gpKeyState.Control)) {
         setAssistOpen(false);
