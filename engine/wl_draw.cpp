@@ -364,6 +364,9 @@ void HitVertWall (void)
         texture = TEXTUREMASK-texture;
         xintercept += TILEGLOBAL;
     }
+#ifdef __EMSCRIPTEN__
+    assist_marks_wall_column(pixx, xtile, ytile, texture >> TEXTURESHIFT);
+#endif
 
     if(lastside==1 && lastintercept==xtile && lasttilehit==tilehit && !(lasttilehit & 0x40))
     {
@@ -429,6 +432,9 @@ void HitHorizWall (void)
         yintercept += TILEGLOBAL;
     else
         texture = TEXTUREMASK-texture;
+#ifdef __EMSCRIPTEN__
+    assist_marks_wall_column(pixx, xintercept >> TILESHIFT, ytile, texture >> TEXTURESHIFT);
+#endif
 
     if(lastside==0 && lastintercept==ytile && lasttilehit==tilehit && !(lasttilehit & 0x40))
     {

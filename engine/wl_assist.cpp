@@ -3,8 +3,10 @@
 //   - Footprints: a trail stamped on the floor as the player walks.
 //   - Door marks: a "?" chalked on every door the player hasn't yet opened
 //     or walked through.
+//   - Secret marks: an "S" on every face of a secret push wall that hasn't
+//     been pushed.
 //
-// Both are toggled from the Map pane in web/shell.html. Recording runs
+// Each is toggled from the Map pane in web/shell.html. Recording runs
 // whether or not they're shown, so turning one on mid-level shows the
 // whole history. Cleared on each new level and on loading a saved game
 // (assist_marks_reset, via SetupGameLevel) -- neither is stored in saves.
@@ -32,11 +34,14 @@ static int foot = 1;                            // +1 right, -1 left
 
 static int showFootprints = 0;
 static int showDoorMarks = 0;
+static int showSecretMarks = 0;
 
-// Door column info for the frame being rendered, filled by the ray caster.
+// What to chalk on each screen column of the frame being rendered, filled in
+// by the ray caster: 0 = nothing, MARK_SECRET, or a door number + 1.
 #define MAXCOLUMNS 4096
-static byte doorColNum[MAXCOLUMNS];             // door number + 1, 0 = not a door
-static byte doorColU[MAXCOLUMNS];               // texture column, left to right as seen
+#define MARK_SECRET 0xff                        // above any door number + 1
+static byte markCol[MAXCOLUMNS];
+static byte markColU[MAXCOLUMNS];               // texture column, left to right as seen
 
 extern "C" EMSCRIPTEN_KEEPALIVE int assist_set_footprints(int on)
 {
@@ -47,6 +52,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE int assist_set_footprints(int on)
 extern "C" EMSCRIPTEN_KEEPALIVE int assist_set_doormarks(int on)
 {
     showDoorMarks = on;
+    return 1;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE int assist_set_secretmarks(int on)
+{
+    showSecretMarks = on;
     return 1;
 }
 
@@ -123,15 +134,27 @@ void assist_marks_record(void)
 
 void assist_marks_begin_frame(void)
 {
-    memset(doorColNum, 0, sizeof(doorColNum));
+    memset(markCol, 0, sizeof(markCol));
 }
 
 void assist_marks_door_column(int column, int door, int u, bool mirrored)
 {
     if (column < 0 || column >= MAXCOLUMNS)
         return;
-    doorColNum[column] = door + 1;
-    doorColU[column] = mirrored ? TEXTURESIZE - 1 - u : u;
+    markCol[column] = door + 1;
+    markColU[column] = mirrored ? TEXTURESIZE - 1 - u : u;
+}
+
+void assist_marks_wall_column(int column, int tx, int ty, int u)
+{
+    if (column < 0 || column >= MAXCOLUMNS
+        || tx < 0 || ty < 0 || tx >= MAPSIZE || ty >= MAPSIZE)
+        return;
+    // PushWall() clears this as soon as the wall starts moving.
+    if (MAPSPOT(tx, ty, 1) != PUSHABLETILE)
+        return;
+    markCol[column] = MARK_SECRET;
+    markColU[column] = u;
 }
 
 static void DrawFootprints(byte *vbuf, unsigned pitch)
@@ -171,23 +194,39 @@ static void DrawFootprints(byte *vbuf, unsigned pitch)
     }
 }
 
-static void DrawDoorMarks(byte *vbuf, unsigned pitch)
+static void DrawWallMarks(byte *vbuf, unsigned pitch)
 {
-    // 5x7 "?", one bit per cell, drawn at 3 texels per cell on the 64x64 door.
-    static const byte glyph[7] = { 0x0e, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04 };
+    // 5x7 glyphs, one bit per cell, drawn at 3 texels per cell on the 64x64
+    // texture.
+    static const byte question[7] = { 0x0e, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04 };
+    static const byte letterS[7] = { 0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e };
     const int CELL = 3, LEFT = 25, TOP = 10;
 
-    byte chalk = SDL_MapRGB(screenBuffer->format, 255, 236, 80);
+    byte yellow = SDL_MapRGB(screenBuffer->format, 255, 236, 80);
+    byte pink = SDL_MapRGB(screenBuffer->format, 255, 80, 255);
     byte edge = SDL_MapRGB(screenBuffer->format, 0, 0, 0);
     int half = viewheight / 2;
 
     for (int x = 0; x < viewwidth && x < MAXCOLUMNS; x++)
     {
-        int door = doorColNum[x] - 1;
-        if (door < 0 || doorVisited[door])
-            continue;
+        const byte *glyph;
+        byte chalk;
+        if (markCol[x] == MARK_SECRET)
+        {
+            if (!showSecretMarks)
+                continue;
+            glyph = letterS;
+            chalk = pink;
+        }
+        else
+        {
+            if (!markCol[x] || !showDoorMarks || doorVisited[markCol[x] - 1])
+                continue;
+            glyph = question;
+            chalk = yellow;
+        }
 
-        int u = doorColU[x] - LEFT;
+        int u = markColU[x] - LEFT;
         int h = wallheight[x] >> 3;                     // half the wall's height
         if (h <= 0 || u < -1 || u > 5 * CELL)
             continue;
@@ -235,8 +274,8 @@ void assist_marks_draw(byte *vbuf, unsigned pitch)
         return;
     if (showFootprints)
         DrawFootprints(vbuf, pitch);
-    if (showDoorMarks)
-        DrawDoorMarks(vbuf, pitch);
+    if (showDoorMarks || showSecretMarks)
+        DrawWallMarks(vbuf, pitch);
 }
 
 #endif

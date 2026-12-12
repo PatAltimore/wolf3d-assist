@@ -914,6 +914,9 @@
           <button class="assist-btn" id="mark-footprints" type="button" aria-pressed="false" title="Show a trail on the floor where you've walked on this level.">Footprints: Off</button>
           <button class="assist-btn" id="mark-doors" type="button" aria-pressed="false" title="Mark doors you haven't opened or walked through with a yellow ?">Door Marks: Off</button>
         </div>
+        <div class="cheat-row-compact">
+          <button class="assist-btn" id="mark-secrets" type="button" aria-pressed="false" title="Mark secret push walls with a pink S. Walk up to one and press use to open it.">Secret Marks: Off</button>
+        </div>
         <div class="map-wrap">
           <canvas id="explored-map" width="320" height="320"></canvas>
           <svg id="map-you" viewBox="0 0 320 320" aria-hidden="true" hidden>
@@ -1746,6 +1749,7 @@
     }
     initMarkToggle("mark-footprints", "Footprints", "assist_set_footprints", "wolf3dAssistFootprints");
     initMarkToggle("mark-doors", "Door Marks", "assist_set_doormarks", "wolf3dAssistDoorMarks");
+    initMarkToggle("mark-secrets", "Secret Marks", "assist_set_secretmarks", "wolf3dAssistSecretMarks");
 
     document.getElementById("cheat-warp").addEventListener("click", function () {
       var lvl = warpSelect.value;
