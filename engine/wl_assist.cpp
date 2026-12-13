@@ -1,6 +1,7 @@
 // Assist-mode "where have I been" overlays drawn into the 3D view:
 //
-//   - Footprints: a trail stamped on the floor as the player walks.
+//   - Footprints: a trail stamped on the floor as the player walks. Each
+//     print disappears PRINT_LIFETIME seconds after it was last stepped on.
 //   - Door marks: a gold outline around every door the player hasn't yet
 //     opened or walked through.
 //   - Secret marks: a green outline around every face of a secret push wall
@@ -24,8 +25,11 @@
 #define PRINT_GRID      (MAPSIZE * PRINT_RES)
 #define STRIDE          0.45f                   // tiles between prints
 #define FOOT_OFFSET     0.13f                   // tiles left/right of center
+#define PRINT_LIFETIME  60                      // seconds of game time a print stays
 
-static byte footprints[PRINT_GRID][PRINT_GRID]; // [y][x]
+// When a print last covered each texel (NowStamp), or 0 for never.
+static word footprints[PRINT_GRID][PRINT_GRID]; // [y][x]
+static uint32_t playTics;                       // time played on this level
 static byte doorVisited[MAXDOORS];
 
 static float lastX, lastY;                      // last print position, tiles
@@ -66,6 +70,19 @@ void assist_marks_reset(void)
     memset(footprints, 0, sizeof(footprints));
     memset(doorVisited, 0, sizeof(doorVisited));
     haveLast = false;
+    playTics = 0;
+}
+
+// Called from PlayLoop only, so prints don't age while paused or in a menu.
+void assist_marks_tick(unsigned elapsed)
+{
+    playTics += elapsed;
+}
+
+// Seconds played, starting at 1 so that 0 can mean "no print".
+static int NowStamp(void)
+{
+    return playTics / TickBase + 1;
 }
 
 void assist_door_visited(int door)
@@ -79,6 +96,7 @@ static void StampPrint(float cx, float cy, float dx, float dy)
 {
     int x0 = (int) ((cx - 0.2f) * PRINT_RES), x1 = (int) ((cx + 0.2f) * PRINT_RES);
     int y0 = (int) ((cy - 0.2f) * PRINT_RES), y1 = (int) ((cy + 0.2f) * PRINT_RES);
+    int now = NowStamp();
 
     for (int y = y0; y <= y1; y++)
     {
@@ -94,7 +112,7 @@ static void StampPrint(float cx, float cy, float dx, float dy)
             float sa = (along - 0.035f) / 0.085f, sw = across / 0.060f;
             float ha = (along + 0.090f) / 0.040f, hw = across / 0.048f;
             if (sa * sa + sw * sw <= 1 || ha * ha + hw * hw <= 1)
-                footprints[y][x] = 1;
+                footprints[y][x] = now;
         }
     }
 }
@@ -167,6 +185,7 @@ static void DrawFootprints(byte *vbuf, unsigned pitch)
     float sinv = viewsin / (float) TILEGLOBAL;
     float texelsPerUnit = (float) PRINT_RES / TILEGLOBAL;
     int half = viewheight / 2;
+    int now = NowStamp();
 
     for (int row = half + 1; row < viewheight; row++)
     {
@@ -188,7 +207,10 @@ static void DrawFootprints(byte *vbuf, unsigned pitch)
             if ((wallheight[x] >> 3) > below)           // wall covers this pixel
                 continue;
             unsigned tx = (unsigned) (int) u, ty = (unsigned) (int) v;
-            if (tx < PRINT_GRID && ty < PRINT_GRID && footprints[ty][tx])
+            if (tx >= PRINT_GRID || ty >= PRINT_GRID)
+                continue;
+            int stamped = footprints[ty][tx];
+            if (stamped && now - stamped < PRINT_LIFETIME)
                 dest[x] = color;
         }
     }

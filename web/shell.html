@@ -911,7 +911,7 @@
 
       <div id="map-view" class="assist-tabpanel" role="tabpanel" aria-labelledby="tab-map" hidden>
         <div class="cheat-row-compact">
-          <button class="assist-btn" id="mark-footprints" type="button" aria-pressed="false" title="Show a trail on the floor where you've walked on this level.">Footprints: Off</button>
+          <button class="assist-btn" id="mark-footprints" type="button" aria-pressed="false" title="Show a trail on the floor where you've walked in the last minute.">Footprints: Off</button>
           <button class="assist-btn" id="mark-doors" type="button" aria-pressed="false" title="Outline doors you haven't opened or walked through in gold.">Door Marks: Off</button>
         </div>
         <div class="cheat-row-compact">
@@ -1505,13 +1505,15 @@
         you.toggleAttribute("hidden", !(px >= 0 && py >= 0));
         if (px >= 0 && py >= 0) {
           var cx = px * cell + cell / 2, cy = py * cell + cell / 2;
-          var len = Math.max(cell * 2.8, 14);
-          var wid = Math.max(cell * 1.8, 10);
+          // A narrow dart with a notched back, so the tip is unmistakable.
+          var len = Math.max(cell * 3.4, 17);
+          var wid = Math.max(cell * 1.6, 8);
           var back = -len * 0.35;
+          var notch = -len * 0.15;
           document.getElementById("map-you-pos").setAttribute("transform", "translate(" + cx + " " + cy + ")");
           // Engine angles run counterclockwise, SVG rotation clockwise.
           var shape = document.getElementById("map-you-shape");
-          shape.setAttribute("points", (len * 0.65) + ",0 " + back + "," + (-wid / 2) + " " + back + "," + (wid / 2));
+          shape.setAttribute("points", (len * 0.65) + ",0 " + back + "," + (-wid / 2) + " " + notch + ",0 " + back + "," + (wid / 2));
           shape.setAttribute("transform", "rotate(" + -pangle + ")");
         }
       } catch (e) { /* engine not ready yet -- try again next tick */ }

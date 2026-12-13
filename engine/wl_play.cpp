@@ -93,6 +93,7 @@ void ContinueMusic (int offs);
 void PlayLoop (void);
 #ifdef __EMSCRIPTEN__
 void assist_regen_tick (void); // wl_game.cpp: regenerate-health cheat
+#include "wl_assist.h"
 #endif
 
 /*
@@ -1314,6 +1315,7 @@ void PlayLoop (void)
         gamestate.TimeCount += tics;
 #ifdef __EMSCRIPTEN__
         assist_regen_tick ();
+        assist_marks_tick (tics);
 #endif
 
         UpdateSoundLoc ();      // JAB
